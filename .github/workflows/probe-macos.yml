@@ -1,0 +1,10 @@
+name: Probe macOS Runner
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-14
+    steps:
+      - run: uname -a && xcodebuild -version
