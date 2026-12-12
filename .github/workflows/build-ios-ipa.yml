@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build-ipa:
-    runs-on: macos-15
+    runs-on: macos-14
     outputs:
       version: ${{ steps.package.outputs.version }}
       build: ${{ steps.package.outputs.build }}
