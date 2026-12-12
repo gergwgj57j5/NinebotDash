@@ -126,7 +126,9 @@ public final class NinebotStreamer {
     private var fiveInchGraceUntil: Double = -.infinity
     private var currentStats = NinebotStreamStats()
     private let zeehoStreamer = ZeehoPXCStreamer()
+    private let yadeaStreamer = YadeaStreamer()
     private var usingZeeho: Bool = false
+    private var usingYadea: Bool = false
     private var startGeneration: UInt64 = 0
 
     public var onStats: ((NinebotStreamStats) -> Void)?
@@ -153,6 +155,24 @@ public final class NinebotStreamer {
             guard let self, self.lock.withLock({ self.usingZeeho }) else { return }
             self.onVideoDemandChanged?(accepts)
         }
+        yadeaStreamer.onStats = { [weak self] stats in
+            guard let self else { return }
+            let isYadea = self.lock.withLock { () -> Bool in
+                guard self.usingYadea else { return false }
+                self.currentStats = stats
+                return true
+            }
+            if isYadea {
+                self.onStats?(stats)
+            }
+        }
+        yadeaStreamer.onLog = { [weak self] msg in
+            self?.onLog?(msg)
+        }
+        yadeaStreamer.onVideoDemandChanged = { [weak self] accepts in
+            guard let self, self.lock.withLock({ self.usingYadea }) else { return }
+            self.onVideoDemandChanged?(accepts)
+        }
     }
 
     deinit {
@@ -160,14 +180,16 @@ public final class NinebotStreamer {
     }
 
     public var stats: NinebotStreamStats {
-        let isZeeho = lock.withLock { usingZeeho }
+        let (isZeeho, isYadea) = lock.withLock { (usingZeeho, usingYadea) }
+        if isYadea { return yadeaStreamer.stats }
         return isZeeho ? zeehoStreamer.stats : lock.withLock { currentStats }
     }
 
     /// True only while this streamer is actively able to encode & transmit frames to the dashboard.
     /// Upstream render pipelines check this to avoid rendering offscreen frames into the void.
     public var acceptsVideoFrames: Bool {
-        let isZeeho = lock.withLock { usingZeeho }
+        let (isZeeho, isYadea) = lock.withLock { (usingZeeho, usingYadea) }
+        if isYadea { return yadeaStreamer.acceptsVideoFrames }
         return isZeeho ? zeehoStreamer.acceptsVideoFrames : lock.withLock { _acceptsVideoFrames }
     }
 
@@ -192,7 +214,7 @@ public final class NinebotStreamer {
     /// wake trigger occurs (e.g. BLE `0x23:0x71` projection ACK) so initial IDR frames reach the screen immediately.
     public func notifyExternalWakeTrigger() {
         queue.async { [weak self] in
-            guard let self, self.lock.withLock({ self.active && !self.usingZeeho }) else { return }
+            guard let self, self.lock.withLock({ self.active && !self.usingZeeho && !self.usingYadea }) else { return }
             let now = ProcessInfo.processInfo.systemUptime
             self.fiveInchGraceUntil = max(self.fiveInchGraceUntil, now + 4.0)
             self.lastKeyframeTime = -.infinity
@@ -234,6 +256,8 @@ public final class NinebotStreamer {
         switch codec {
         case .h264ZeehoTCP:
             return zeehoConnected
+        case .yadeaTCP:
+            return true
         case .jpegUDP:
             return hasVideoSocket && isConnected
         case .h264KCP:
@@ -305,6 +329,32 @@ public final class NinebotStreamer {
         controlPort: UInt16 = NinebotPacketizer.controlPort
     ) -> UInt64 {
         let clampedFps = max(8, min(model.maxFps, fps))
+        if model.codec == .yadeaTCP {
+            let (myGen, hadYadeaDemand): (UInt64, Bool) = lock.withLock {
+                startGeneration &+= 1
+                active = false
+                let prev = _acceptsVideoFrames
+                _acceptsVideoFrames = false
+                usingZeeho = false
+                usingYadea = true
+                return (startGeneration, prev)
+            }
+            if hadYadeaDemand {
+                notifyVideoDemand(false)
+            }
+            queue.async { [weak self] in
+                self?.stopOnQueue(publishFinalStats: false)
+            }
+            zeehoStreamer.stop()
+            yadeaStreamer.start(
+                targetIP: targetIP,
+                localIP: localIP,
+                model: model,
+                fps: clampedFps,
+                bitrate: bitrate
+            )
+            return myGen
+        }
         if model.codec == .h264ZeehoTCP {
             let (myGen, hadNinebotDemand): (UInt64, Bool) = lock.withLock {
                 startGeneration &+= 1
@@ -336,11 +386,13 @@ public final class NinebotStreamer {
             active = false
             let prev = usingZeeho
             usingZeeho = false
+            usingYadea = false
             return (startGeneration, prev)
         }
         if wasZeeho {
             zeehoStreamer.stop()
         }
+        yadeaStreamer.stop()
         queue.async { [weak self] in
             guard let self, self.lock.withLock({ self.startGeneration == myGen }) else { return }
             self.stopOnQueue(publishFinalStats: false)
@@ -362,6 +414,10 @@ public final class NinebotStreamer {
     public func updateFps(_ fps: Int, bitrate: Int? = nil) {
         if lock.withLock({ usingZeeho }) {
             zeehoStreamer.updateFps(fps, bitrate: bitrate)
+            return
+        }
+        if lock.withLock({ usingYadea }) {
+            yadeaStreamer.updateFps(fps, bitrate: bitrate)
             return
         }
         queue.async { [weak self] in
@@ -398,14 +454,27 @@ public final class NinebotStreamer {
     }
 
     public func stop() {
-        let (wasZeeho, hadDemand): (Bool, Bool) = lock.withLock {
+        let (wasZeeho, wasYadea, hadDemand): (Bool, Bool, Bool) = lock.withLock {
             startGeneration &+= 1
             active = false
             let prevZeeho = usingZeeho
-            let prevDemand = prevZeeho ? zeehoStreamer.acceptsVideoFrames : _acceptsVideoFrames
+            let prevYadea = usingYadea
+            let prevDemand = prevYadea ? yadeaStreamer.acceptsVideoFrames
+                : (prevZeeho ? zeehoStreamer.acceptsVideoFrames : _acceptsVideoFrames)
             _acceptsVideoFrames = false
             usingZeeho = false
-            return (prevZeeho, prevDemand)
+            usingYadea = false
+            return (prevZeeho, prevYadea, prevDemand)
+        }
+        if wasYadea {
+            yadeaStreamer.stop()
+            let stoppedStats = yadeaStreamer.stats
+            lock.withLock { currentStats = stoppedStats }
+            if hadDemand {
+                notifyVideoDemand(false)
+            }
+            publishStats()
+            return
         }
         if wasZeeho {
             zeehoStreamer.stop()
@@ -431,6 +500,10 @@ public final class NinebotStreamer {
     public func submitFrame(_ pixelBuffer: CVPixelBuffer) {
         if lock.withLock({ usingZeeho }) {
             zeehoStreamer.submitFrame(pixelBuffer)
+            return
+        }
+        if lock.withLock({ usingYadea }) {
+            yadeaStreamer.submitFrame(pixelBuffer)
             return
         }
         let shouldDispatch: Bool = lock.withLock {
@@ -468,7 +541,7 @@ public final class NinebotStreamer {
 
     /// Manual heartbeat tick (optional; the streamer already runs an independent 1s heartbeat timer).
     public func pollHeartbeat() {
-        guard lock.withLock({ active && !usingZeeho }) else { return }
+        guard lock.withLock({ active && !usingZeeho && !usingYadea }) else { return }
         queue.async { [weak self] in
             self?.sendHeartbeatAndRefreshOnQueue(now: ProcessInfo.processInfo.systemUptime)
         }
@@ -479,6 +552,10 @@ public final class NinebotStreamer {
     public func retryExclusivePortRebind() {
         if lock.withLock({ usingZeeho }) {
             zeehoStreamer.retryNow()
+            return
+        }
+        if lock.withLock({ usingYadea }) {
+            yadeaStreamer.retryNow()
             return
         }
         guard lock.withLock({ active }) else { return }
@@ -664,6 +741,7 @@ public final class NinebotStreamer {
             case .jpegUDP: codecLabel = "JPEG q\(self.congestionGovernor.effectiveJpegQualityPercent) · 最高 \(self.targetFps) FPS"
             case .h264KCP: codecLabel = "H.264 Baseline 3.1 / KCP · \(self.activeBitrate / 1000) kbps"
             case .h264ZeehoTCP: codecLabel = "H.264 Baseline / PXC TCP · \(self.activeBitrate / 1000) kbps"
+            case .yadeaTCP: codecLabel = "JPEG / 雅迪 TCP8888 + UDP8889 · \(self.targetFps) FPS"
             }
             emitLog("\(model.displayName)推流已启动：本地 \(opened.resolvedLocal ?? "auto"):\(opened.vSock.boundPort)/\(opened.cSock.boundPort) -> 仪表 \(targetIP) (UDP \(videoPort)/\(controlPort), \(model.width)×\(model.height) @ \(self.targetFps) FPS, \(codecLabel); 全部网卡 IP: \(allIPs.isEmpty ? "无" : allIPs))")
             if let conflictMsg = opened.conflictMsg {
@@ -892,7 +970,7 @@ public final class NinebotStreamer {
             isProcessingFrame = false
             let prevDemand = _acceptsVideoFrames
             _acceptsVideoFrames = false
-            guard !usingZeeho else { return false }
+            guard !usingZeeho, !usingYadea else { return false }
             currentStats.isRunning = false
             currentStats.isConnected = false
             currentStats.currentFps = 0
@@ -1418,7 +1496,7 @@ public final class NinebotStreamer {
     }
 
     private func syncVideoDemandOnQueue(now: Double) {
-        let isActive = lock.withLock { active && !usingZeeho }
+        let isActive = lock.withLock { active && !usingZeeho && !usingYadea }
         let isFourThree = activeModel.codec == .jpegUDP
         let isConnectedNow: Bool
         if isFourThree {

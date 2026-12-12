@@ -160,6 +160,7 @@ private enum GalleryPreviewScreen: String, CaseIterable, Identifiable, Hashable 
     case zeehoSixTwoInch = "zeeho_6.2inch"
     case zeehoAE3FiveInch = "zeeho_ae3"
     case zeehoClean = "clean_full"
+    case yadeaFiveInch = "yadea_5inch"
 
     var id: String { rawValue }
 
@@ -171,6 +172,7 @@ private enum GalleryPreviewScreen: String, CaseIterable, Identifiable, Hashable 
         case .zeehoSixTwoInch: return "极核 6.2\""
         case .zeehoAE3FiveInch: return "极核 AE3"
         case .zeehoClean: return "极核预适配"
+        case .yadeaFiveInch: return "雅迪 5\""
         }
     }
 
@@ -182,6 +184,7 @@ private enum GalleryPreviewScreen: String, CaseIterable, Identifiable, Hashable 
         case .zeehoSixTwoInch: return "极核 6.2 寸"
         case .zeehoAE3FiveInch: return "极核 AE3 5 寸"
         case .zeehoClean: return "极核预适配"
+        case .yadeaFiveInch: return "雅迪 5 寸"
         }
     }
 
@@ -193,6 +196,7 @@ private enum GalleryPreviewScreen: String, CaseIterable, Identifiable, Hashable 
         case .zeehoSixTwoInch: return .zeehoSixTwoInch
         case .zeehoAE3FiveInch: return .zeehoAE3FiveInch
         case .zeehoClean: return .cleanFullScreen
+        case .yadeaFiveInch: return .yadeaFiveInch
         }
     }
 
@@ -203,6 +207,7 @@ private enum GalleryPreviewScreen: String, CaseIterable, Identifiable, Hashable 
         case .sevenInch: return .sevenInch
         case .zeehoSixTwoInch: return .zeehoSixTwoInch
         case .zeehoAE3FiveInch: return .zeehoAE3FiveInch
+        case .yadeaFiveInch: return .yadeaFiveInch
         }
     }
 }

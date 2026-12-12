@@ -76,6 +76,8 @@
 		A94C85C32CF335C26F4480B3 /* NinebotProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = D321F227867B5E00CA484FE8 /* NinebotProtocol.swift */; };
 		AF09C5841CB926B12AE66B70 /* NinebotStreamControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = E95F27E450D2D46843C4F2D8 /* NinebotStreamControl.swift */; };
 		6284F035FFB8FF84D9F2E5E1 /* NinebotStreamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9158F04C87C274CAD52B3D /* NinebotStreamer.swift */; };
+		E7A1C4D2B9F3058A6C2D1E50 /* YadeaProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A1C4D2B9F3058A6C2D1E40 /* YadeaProtocol.swift */; };
+		E7A1C4D2B9F3058A6C2D1E51 /* YadeaStreamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A1C4D2B9F3058A6C2D1E41 /* YadeaStreamer.swift */; };
 		5FE25849B6707D243A36FE18 /* NinebotUDPSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = F05E402B802977A9AFCA249D /* NinebotUDPSocket.swift */; };
 		B78E5F1EE8906541E38D6B5F /* NitroBoostEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6227E4CE1F04C9F0FE387E65 /* NitroBoostEngine.swift */; };
 		EEE680BF57C54A2E8E07026A /* SpeedFusionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED5B0C4AD25488F5A07D0E9E /* SpeedFusionEngine.swift */; };
@@ -332,6 +334,8 @@
 		D321F227867B5E00CA484FE8 /* NinebotProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NinebotProtocol.swift"; path = "Sources/NinebotDashCore/NinebotProtocol.swift"; sourceTree = "<group>"; };
 		E95F27E450D2D46843C4F2D8 /* NinebotStreamControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NinebotStreamControl.swift"; path = "Sources/NinebotDashCore/NinebotStreamControl.swift"; sourceTree = "<group>"; };
 		CD9158F04C87C274CAD52B3D /* NinebotStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NinebotStreamer.swift"; path = "Sources/NinebotDashCore/NinebotStreamer.swift"; sourceTree = "<group>"; };
+		E7A1C4D2B9F3058A6C2D1E40 /* YadeaProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "YadeaProtocol.swift"; path = "Sources/NinebotDashCore/YadeaProtocol.swift"; sourceTree = "<group>"; };
+		E7A1C4D2B9F3058A6C2D1E41 /* YadeaStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "YadeaStreamer.swift"; path = "Sources/NinebotDashCore/YadeaStreamer.swift"; sourceTree = "<group>"; };
 		F05E402B802977A9AFCA249D /* NinebotUDPSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NinebotUDPSocket.swift"; path = "Sources/NinebotDashCore/NinebotUDPSocket.swift"; sourceTree = "<group>"; };
 		6227E4CE1F04C9F0FE387E65 /* NitroBoostEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NitroBoostEngine.swift"; path = "Sources/NinebotDashCore/NitroBoostEngine.swift"; sourceTree = "<group>"; };
 		ED5B0C4AD25488F5A07D0E9E /* SpeedFusionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SpeedFusionEngine.swift"; path = "Sources/NinebotDashCore/SpeedFusionEngine.swift"; sourceTree = "<group>"; };
@@ -610,6 +614,8 @@
 				E95F27E450D2D46843C4F2D8 /* NinebotStreamControl.swift */,
 				CD9158F04C87C274CAD52B3D /* NinebotStreamer.swift */,
 				F05E402B802977A9AFCA249D /* NinebotUDPSocket.swift */,
+				E7A1C4D2B9F3058A6C2D1E40 /* YadeaProtocol.swift */,
+				E7A1C4D2B9F3058A6C2D1E41 /* YadeaStreamer.swift */,
 				6227E4CE1F04C9F0FE387E65 /* NitroBoostEngine.swift */,
 				ED5B0C4AD25488F5A07D0E9E /* SpeedFusionEngine.swift */,
 				36B9C9286C26D77A4F8DEB2E /* TelemetryModels.swift */,
@@ -1062,6 +1068,8 @@
 				AF09C5841CB926B12AE66B70 /* NinebotStreamControl.swift in Sources */,
 				6284F035FFB8FF84D9F2E5E1 /* NinebotStreamer.swift in Sources */,
 				5FE25849B6707D243A36FE18 /* NinebotUDPSocket.swift in Sources */,
+				E7A1C4D2B9F3058A6C2D1E50 /* YadeaProtocol.swift in Sources */,
+				E7A1C4D2B9F3058A6C2D1E51 /* YadeaStreamer.swift in Sources */,
 				B78E5F1EE8906541E38D6B5F /* NitroBoostEngine.swift in Sources */,
 				EEE680BF57C54A2E8E07026A /* SpeedFusionEngine.swift in Sources */,
 				477E074DB7D91D352708F6D3 /* TelemetryModels.swift in Sources */,

@@ -230,6 +230,20 @@ public struct DashScreenProfile: Equatable, Sendable {
         screenSize: .sixTwoInch
     )
 
+    /// Yadea (雅迪) 5-inch TFT (`800x384`, native full-canvas because the dashboard draws its own chrome).
+    public static let yadeaFiveInch = DashScreenProfile(
+        id: "yadea_5inch",
+        displayName: "雅迪 5 寸 (800×384)",
+        width: 800.0,
+        height: 384.0,
+        physicalInches: 5.0,
+        topInset: 0.0,
+        floatingAnchor: .none,
+        floatingKeepout: nil,
+        brand: .ninebot,
+        screenSize: .fiveInch
+    )
+
     /// Future-model topology preset: Widescreen full-canvas with top status bar only (zero floating card, e.g. ZEEHO pre-adaptation).
     public static let cleanFullScreen = DashScreenProfile(
         id: "clean_full",
@@ -339,6 +353,7 @@ public struct DashScreenProfile: Equatable, Sendable {
         .sevenInch,
         .zeehoSixTwoInch,
         .zeehoAE3FiveInch,
+        .yadeaFiveInch,
         .cleanFullScreen,
         .topLeftKeepout,
         .bottomRightKeepout,
@@ -355,6 +370,7 @@ public struct DashScreenProfile: Equatable, Sendable {
         case "7inch", "7", "1024x600": return .sevenInch
         case "zeeho6.2inch", "zeeho_6.2inch", "zeeho62", "6.2inch", "6.2", "1024x480": return .zeehoSixTwoInch
         case "zeehoae3", "zeeho_ae3", "ae3", "1600x770": return .zeehoAE3FiveInch
+        case "yadea5inch", "yadea_5inch", "yadea", "800x384": return .yadeaFiveInch
         case "clean", "clean_full", "fullscreen", "zeeho": return .cleanFullScreen
         case "phone", "phone_full", "phone_fullscreen": return .phoneFullScreen()
         case "topleft", "top_left", "top_left_dock": return .topLeftKeepout

@@ -72,6 +72,8 @@ public enum ThemeStyleTag: String, CaseIterable, Codable, Sendable, Identifiable
 public enum DashboardBrand: String, CaseIterable, Codable, Sendable, Identifiable, Hashable {
     case ninebot = "ninebot"
     case zeeho = "zeeho"
+    /// Yadea (雅迪) 5-inch TFT dashboards: 800×384 panel fed by the Yadea TCP 8888 / UDP 8889 JPEG protocol.
+    case yadea = "yadea"
 
     public var id: String { rawValue }
 
@@ -79,6 +81,7 @@ public enum DashboardBrand: String, CaseIterable, Codable, Sendable, Identifiabl
         switch self {
         case .ninebot: return "九号"
         case .zeeho: return "极核"
+        case .yadea: return "雅迪"
         }
     }
 
@@ -87,6 +90,7 @@ public enum DashboardBrand: String, CaseIterable, Codable, Sendable, Identifiabl
         switch self {
         case .ninebot: return true
         case .zeeho: return true
+        case .yadea: return true
         }
     }
 
@@ -152,7 +156,10 @@ public struct ThemeCompatibility: Equatable, Sendable {
     }
 
     public func supports(model: NinebotDashboardModel) -> Bool {
-        supports(brand: model.brand) && supports(screen: model.screenSize)
+        // Themes declare compatibility per brand; the Yadea 5-inch panel is a wide 800×384 canvas laid out
+        // like the Ninebot 5-inch cluster, so it matches Ninebot's declarations instead of requiring every
+        // theme to add the new brand explicitly.
+        supports(brand: model.themeCompatibilityBrand) && supports(screen: model.screenSize)
     }
 
     public var compactBrandsSummary: String {

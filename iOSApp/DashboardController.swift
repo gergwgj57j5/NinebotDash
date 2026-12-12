@@ -3839,7 +3839,7 @@ final class DashboardController: ObservableObject {
             ("设备与系统", "\(device.model) · \(device.systemName) \(device.systemVersion)"),
             ("本机 Wi-Fi (en0)", wifi),
             ("全部活跃 IPv4", allIPs.isEmpty ? "无" : allIPs),
-            (isZeeho ? "极核目标 IP" : "九号目标 IP", "\(targetIP) (\(targetPortLabel))"),
+            ("\(dashboardModel.brand.displayName)目标 IP", "\(targetIP) (\(targetPortLabel))"),
             ("仪表型号", "\(dashboardModel.displayName) (\(dashboardModel.width)×\(dashboardModel.height) · \(dashboardModel.codec.rawValue))"),
             ("推流状态", "\(stats.statusText) | 运行=\(stats.isRunning) | 心跳=\(stats.isConnected)"),
             ("端口占用检查", portCheckLabel),

@@ -1949,9 +1949,10 @@ final class NinebotDashCoreTests: XCTestCase {
         XCTAssertFalse(NinebotDashboardModel.isKnownDefaultIP("192.168.50.99"))
 
         let brandGroups = NinebotDashboardModel.groupedByBrand
-        XCTAssertEqual(brandGroups.map(\.brand), [.ninebot, .zeeho])
+        XCTAssertEqual(brandGroups.map(\.brand), [.ninebot, .zeeho, .yadea])
         XCTAssertEqual(brandGroups[0].models, [.fiveInch, .fourThreeInch, .sevenInch])
         XCTAssertEqual(brandGroups[1].models, [.zeehoSixTwoInch, .zeehoAE3FiveInch])
+        XCTAssertEqual(brandGroups[2].models, [.yadeaFiveInch])
         XCTAssertEqual(brandGroups.flatMap(\.models), NinebotDashboardModel.allCases)
         for m in NinebotDashboardModel.allCases {
             XCTAssertFalse(m.compactTitle.isEmpty)

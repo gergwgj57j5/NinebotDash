@@ -2486,6 +2486,11 @@ private struct SettingsSheet: View {
                 return "高于 15 FPS 会明显增加仪表画面与车速显示延迟，建议切回 15。"
             }
             return "推荐 15 FPS，延迟最低。"
+        case .yadeaFiveInch:
+            if controller.targetFps > 15 {
+                return "雅迪 5 寸每帧都是整张 JPEG 分片发送，超过 15 FPS 会明显占用 2.4G 带宽并增加车身延迟，建议 10 FPS。"
+            }
+            return "雅迪 5 寸默认 10 FPS、800×384，帧率会优先采用仪表回包里的建议值。"
         }
     }
 }

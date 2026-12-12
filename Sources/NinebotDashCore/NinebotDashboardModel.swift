@@ -14,6 +14,9 @@ public enum NinebotTransportCodec: String, Codable, Sendable {
     case h264KCP
     /// ZEEHO 6.2-inch TFT: Annex-B H.264 Baseline over PXC/MotoPlay reverse TCP (10930 announce -> 10922/10711/10710 pull).
     case h264ZeehoTCP
+    /// Yadea (雅迪) TFT: frame-by-frame JPEG over UDP 8889 with a "YD"/"KJ" framed container,
+    /// paired with a TCP 8888 control channel (start/heartbeat/end + panel geometry reply).
+    case yadeaTCP
 }
 
 /// Supported dashboard screen profiles (aligned with `xmz28/CarWithin`).
@@ -24,14 +27,25 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
     case sevenInch = "7inch"
     case zeehoSixTwoInch = "zeeho6.2inch"
     case zeehoAE3FiveInch = "zeehoae3"
+    /// Yadea (雅迪) 5-inch TFT: 800×384 panel driven by the Yadea TCP 8888 control / UDP 8889 JPEG protocol
+    /// (reversed from the vendor YadaFlow app), so it uses its own render canvas and transport.
+    case yadeaFiveInch = "yadea5inch"
 
     public var id: String { rawValue }
 
     public var brand: DashboardBrand {
         switch self {
         case .zeehoSixTwoInch, .zeehoAE3FiveInch: return .zeeho
+        case .yadeaFiveInch: return .yadea
         case .fiveInch, .fourThreeInch, .sevenInch: return .ninebot
         }
+    }
+
+    /// Brand used when matching theme compatibility declarations.
+    /// The Yadea 5-inch panel keeps a wide `800×384` canvas close to the Ninebot 5-inch layout, so themes
+    /// that declare Ninebot support are considered compatible with it as well.
+    public var themeCompatibilityBrand: DashboardBrand {
+        self == .yadeaFiveInch ? .ninebot : brand
     }
 
     /// Whether this dashboard hardware supports the whitelisted BLE `0x23:0x06 idx=0xF7` (`setDashNaviTheme`)
@@ -40,7 +54,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         switch self {
         case .fourThreeInch, .fiveInch, .sevenInch:
             return true
-        case .zeehoSixTwoInch, .zeehoAE3FiveInch:
+        case .zeehoSixTwoInch, .zeehoAE3FiveInch, .yadeaFiveInch:
             return false
         }
     }
@@ -50,6 +64,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .fiveInch: return .fiveInch
         case .fourThreeInch: return .fourThreeInch
         case .sevenInch: return .sevenInch
+        case .yadeaFiveInch: return .fiveInch
         case .zeehoSixTwoInch, .zeehoAE3FiveInch: return .sixTwoInch
         }
     }
@@ -61,6 +76,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return "九号 7 寸（实验）"
         case .zeehoSixTwoInch: return "极核 6.2 寸（实验）"
         case .zeehoAE3FiveInch: return "极核 AE3 5 寸（实验）"
+        case .yadeaFiveInch: return "雅迪 5 寸（实验）"
         }
     }
 
@@ -71,6 +87,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return "7 寸"
         case .zeehoSixTwoInch: return "极核 6.2\""
         case .zeehoAE3FiveInch: return "极核 AE3"
+        case .yadeaFiveInch: return "雅迪 5\""
         }
     }
 
@@ -81,6 +98,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return "九号 7 寸仪表"
         case .zeehoSixTwoInch: return "极核 6.2 寸仪表"
         case .zeehoAE3FiveInch: return "极核 AE3 5 寸仪表"
+        case .yadeaFiveInch: return "雅迪 5 寸仪表"
         }
     }
 
@@ -92,6 +110,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return "九号 7 寸"
         case .zeehoSixTwoInch: return "极核 6.2 寸"
         case .zeehoAE3FiveInch: return "极核 AE3 5 寸"
+        case .yadeaFiveInch: return "雅迪 5 寸"
         }
     }
 
@@ -113,6 +132,8 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
             return "\(resolutionText) · 支持 60 FPS（实验）"
         case .zeehoAE3FiveInch:
             return "\(resolutionText) · 原生高清 60 FPS（实验）"
+        case .yadeaFiveInch:
+            return "\(resolutionText) · TCP 8888 / UDP 8889（实验）"
         }
     }
 
@@ -142,6 +163,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return 1024
         case .zeehoSixTwoInch: return 1024
         case .zeehoAE3FiveInch: return 1600
+        case .yadeaFiveInch: return 800
         }
     }
 
@@ -152,6 +174,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return 600
         case .zeehoSixTwoInch: return 480
         case .zeehoAE3FiveInch: return 770
+        case .yadeaFiveInch: return 384
         }
     }
 
@@ -160,6 +183,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .fiveInch: return .h264UDP
         case .fourThreeInch: return .jpegUDP
         case .sevenInch: return .h264KCP
+        case .yadeaFiveInch: return .yadeaTCP
         case .zeehoSixTwoInch, .zeehoAE3FiveInch: return .h264ZeehoTCP
         }
     }
@@ -172,6 +196,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return "192.168.1.1"
         case .zeehoSixTwoInch: return "192.168.0.1"
         case .zeehoAE3FiveInch: return "192.168.49.1"
+        case .yadeaFiveInch: return "192.168.1.1"
         }
     }
 
@@ -181,6 +206,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .fourThreeInch: return 10
         case .sevenInch: return 25
         case .zeehoSixTwoInch, .zeehoAE3FiveInch: return 60
+        case .yadeaFiveInch: return 30
         }
     }
 
@@ -191,6 +217,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return 20
         case .zeehoSixTwoInch: return 25
         case .zeehoAE3FiveInch: return 30
+        case .yadeaFiveInch: return 10
         }
     }
 
@@ -198,6 +225,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
     public var availableFpsOptions: [Int] {
         switch self {
         case .zeehoSixTwoInch, .zeehoAE3FiveInch: return [12, 15, 20, 25, 30, 60]
+        case .yadeaFiveInch: return [8, 10, 12, 15, 20]
         case .fiveInch, .fourThreeInch, .sevenInch: return [12, 15, 20, 25, 30]
         }
     }
@@ -214,6 +242,8 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
             return "实验测试 · 极核 6.2 寸 (1024×480) · PXC/TCP 直连，支持 60 FPS"
         case .zeehoAE3FiveInch:
             return "实验测试 · 极核 AE3 5 寸 (1600×770) · PXC/TCP 原生渲染，支持 60 FPS"
+        case .yadeaFiveInch:
+            return "实验测试 · 雅迪 5 寸 (800×384) · TCP 8888 控制 + UDP 8889 JPEG 分片"
         }
     }
 
@@ -225,6 +255,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return .sevenInch
         case .zeehoSixTwoInch: return .zeehoSixTwoInch
         case .zeehoAE3FiveInch: return .zeehoAE3FiveInch
+        case .yadeaFiveInch: return .yadeaFiveInch
         }
     }
 
@@ -246,7 +277,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
             case 23...27: return 1_300_000
             default: return 1_450_000
             }
-        case .fourThreeInch:
+        case .fourThreeInch, .yadeaFiveInch:
             return 0
         case .sevenInch:
             switch fps {
