@@ -4,7 +4,15 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  m13:
+    runs-on: macos-13
+    steps: [{run: "uname -m && xcodebuild -version"}]
+  m14:
     runs-on: macos-14
-    steps:
-      - run: uname -a && xcodebuild -version
+    steps: [{run: "uname -m && xcodebuild -version"}]
+  m15:
+    runs-on: macos-15
+    steps: [{run: "uname -m && xcodebuild -version"}]
+  m15i:
+    runs-on: macos-15-intel
+    steps: [{run: "uname -m && xcodebuild -version"}]
