@@ -160,6 +160,7 @@ public final class YadeaStreamer: @unchecked Sendable {
 
     private func runLoop(generation gen: UInt64, targetIP: String, explicitLocalIP: String?) {
         var reconnects = 0
+        var coldAttempts = 0
         var firstFrameAt: Double?
         while isCurrent(gen) {
             do {
@@ -170,10 +171,27 @@ public final class YadeaStreamer: @unchecked Sendable {
                 let message = (error as? LocalizedError)?.errorDescription ?? "\(error)"
                 let retryable = !(error is YadeaClosedError)
                 let elapsed = firstFrameAt.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0
-                if retryable, elapsed >= 3, reconnects < 3 {
-                    reconnects += 1
-                    emitLog("雅迪自动重连 \(reconnects)/3 · \(message)")
-                    Thread.sleep(forTimeInterval: Double(reconnects) * 0.4)
+                if retryable, elapsed >= 3 {
+                    // Mid-stream drop: a short reconnect is enough, the panel keeps its last picture.
+                    if reconnects < 3 {
+                        reconnects += 1
+                        emitLog("雅迪自动重连 \(reconnects)/3 · \(message)")
+                        Thread.sleep(forTimeInterval: Double(reconnects) * 0.4)
+                        continue
+                    }
+                    fail("雅迪投屏失败 · \(message)")
+                    break
+                }
+                if retryable, coldAttempts < 40 {
+                    // Never streamed yet: the phone is most likely not on the dashboard hotspot, or the
+                    // dashboard is still booting. Keep waiting for up to roughly a minute instead of
+                    // giving up on the first timeout (the vendor app behaves the same way).
+                    coldAttempts += 1
+                    if coldAttempts == 1 || coldAttempts % 5 == 0 {
+                        emitLog("雅迪等待仪表 \(coldAttempts)/40 · \(message)")
+                    }
+                    update(status: "等待仪表连接 · 确认 Wi-Fi 已连上仪表热点", connected: false)
+                    Thread.sleep(forTimeInterval: 1.5)
                     continue
                 }
                 fail("雅迪投屏失败 · \(message)")
@@ -327,7 +345,7 @@ public final class YadeaStreamer: @unchecked Sendable {
 
             if now - lastEncodeLogAt >= 5.0 {
                 lastEncodeLogAt = now
-                emitLog("雅迪编码耗时 \(Int(lastEncodeMs))ms · 当前 \(Int(fps)) FPS · 帧大小随画面变化")
+                emitLog("雅迪编码耗时 \(Int(lastEncodeMs))ms · 当前 \(Int(fps)) FPS · 丢片 \(video.droppedDatagrams) 次")
             }
 
             if now - lastStatsAt >= 0.5 {
@@ -514,6 +532,8 @@ final class YadeaSocket: @unchecked Sendable {
         throw YadeaProtocolError.connectFailed("接收仪表数据", errno)
     }
 
+    private(set) var droppedDatagrams = 0
+
     func write(_ data: Data) throws {
         let fd = descriptor
         guard fd >= 0 else { throw YadeaClosedError() }
@@ -522,6 +542,12 @@ final class YadeaSocket: @unchecked Sendable {
                 send(fd, raw.baseAddress, data.count, 0)
             }
             if sent < 0, errno != EAGAIN, errno != EWOULDBLOCK {
+                // `ENOBUFS` (55) means the Wi-Fi driver momentarily refused the datagram — the vendor app
+                // drops that slice and keeps going. Tearing the session down here would blank the panel.
+                if errno == ENOBUFS {
+                    droppedDatagrams &+= 1
+                    return
+                }
                 throw YadeaProtocolError.connectFailed("发送图片分片", errno)
             }
             return
