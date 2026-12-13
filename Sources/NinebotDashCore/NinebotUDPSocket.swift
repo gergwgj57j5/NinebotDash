@@ -348,6 +348,47 @@ public enum LocalNetworkAddress {
         allIPv4(interfaceFilter: "en0").first
     }
 
+    /// `<wifi /24>.1` — the address a dashboard hotspot normally hands out for the panel itself.
+    public static func gatewayCandidate(from ip: String) -> String? {
+        let parts = ip.split(separator: ".")
+        guard parts.count == 4 else { return nil }
+        return "\(parts[0]).\(parts[1]).\(parts[2]).1"
+    }
+
+    /// Blocking TCP reachability probe with a short deadline; used to recognise a dashboard hotspot
+    /// without relying on the SSID (which needs an entitlement and the location permission).
+    public static func probeTCP(host: String, port: UInt16, timeout: TimeInterval = 0.6) -> Bool {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var noPipe: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noPipe, socklen_t(MemoryLayout<Int32>.size))
+        let flags = fcntl(fd, F_GETFL, 0)
+        _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
+
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        guard inet_pton(AF_INET, host, &addr.sin_addr) == 1 else { return false }
+
+        let result = withUnsafePointer(to: &addr) { raw in
+            raw.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+                connect(fd, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        if result == 0 { return true }
+        guard errno == EINPROGRESS else { return false }
+
+        var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+        let ready = poll(&pfd, 1, Int32(timeout * 1000))
+        guard ready > 0 else { return false }
+        var soError: Int32 = 0
+        var length = socklen_t(MemoryLayout<Int32>.size)
+        guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &soError, &length) == 0 else { return false }
+        return soError == 0
+    }
+
     /// Detects whether the current Wi-Fi IPv4 belongs to a Ninebot dashboard hotspot or Wi-Fi Direct SoftAP.
     public static func detectDashboardWiFi(
         wifiIP: String? = LocalNetworkAddress.wifiIPv4(),

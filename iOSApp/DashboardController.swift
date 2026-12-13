@@ -2050,6 +2050,22 @@ final class DashboardController: ObservableObject {
         }
     }
 
+    /// Yadea (雅迪) needs no BLE handshake: the panel is reachable over TCP 8888 from its own hotspot, so it can
+    /// be recognised by a port probe and starts casting automatically (default ON, the panel boots with the bike).
+    @Published var autoCastOnYadeaHotspot: Bool = true {
+        didSet {
+            guard oldValue != autoCastOnYadeaHotspot else { return }
+            UserDefaults.standard.set(autoCastOnYadeaHotspot, forKey: "nd_yadea_autocast")
+            syncWiFiPollTimer()
+            appendLog("连上雅迪仪表热点自动投屏：\(autoCastOnYadeaHotspot ? "已开启" : "已关闭")", category: "NINEBOT")
+            if autoCastOnYadeaHotspot {
+                lastYadeaManualStopUptime = -.infinity
+                yadeaHotspotStreak = 0
+                evaluateYadeaHotspotAutoTrigger(reason: "开启自动投屏开关")
+            }
+        }
+    }
+
     /// Opt-in experimental BLE TFT projection trigger (`0x23:0x71`, default OFF -> strictly read-only).
     @Published var bleProjectionTriggerEnabled: Bool = false {
         didSet {
@@ -2287,6 +2303,10 @@ final class DashboardController: ObservableObject {
     private var userManuallyStoppedForWiFiKey: String?
     private var stoppedByDashboardExitForWiFiKey: String?
     private var autoTriggeredForWiFiKey: String?
+    private var yadeaProbeInFlight = false
+    private var yadeaHotspotStreak = 0
+    private var lastYadeaManualStopUptime: TimeInterval = -.infinity
+
     private var pendingAutoCastWiFiKey: String? {
         didSet {
             if oldValue != pendingAutoCastWiFiKey {
@@ -2463,6 +2483,9 @@ final class DashboardController: ObservableObject {
         }
         if d.object(forKey: "nd_has_ever_connected_ble") != nil {
             hasEverConnectedBLE = d.bool(forKey: "nd_has_ever_connected_ble")
+        }
+        if d.object(forKey: "nd_yadea_autocast") != nil {
+            autoCastOnYadeaHotspot = d.bool(forKey: "nd_yadea_autocast")
         }
         if d.object(forKey: "nd_auto_cast_on_dash_wifi") != nil {
             autoConnectAndCastOnDashboardWiFi = d.bool(forKey: "nd_auto_cast_on_dash_wifi")
@@ -2697,6 +2720,11 @@ final class DashboardController: ObservableObject {
 
     func switchDashboardModel(_ model: NinebotDashboardModel) {
         dashboardModel = model
+        yadeaHotspotStreak = 0
+        syncWiFiPollTimer()
+        if model.codec == .yadeaTCP {
+            evaluateYadeaHotspotAutoTrigger(reason: "切换到雅迪仪表")
+        }
     }
 
     func stopNinebotStreaming(
@@ -2713,6 +2741,11 @@ final class DashboardController: ObservableObject {
         } else if recordManualStop, let key = liveKey {
             userManuallyStoppedForWiFiKey = key
             stoppedByDashboardExitForWiFiKey = nil
+        }
+        if recordManualStop, dashboardModel.codec == .yadeaTCP {
+            // Do not fight a deliberate stop: hold off the hotspot auto-start for a while.
+            lastYadeaManualStopUptime = ProcessInfo.processInfo.systemUptime
+            yadeaHotspotStreak = 0
         }
         lastBlockedAutoTriggerLogKey = nil
         pendingAutoCastWiFiKey = nil
@@ -3604,19 +3637,72 @@ final class DashboardController: ObservableObject {
         syncWiFiPollTimer()
     }
 
+    /// Probes `<wifi /24>.1:8888` (and the configured target) and starts casting once the panel answers twice in a
+    /// row. Yadea has no BLE credential gate, so a reachable control port is proof enough.
+    func evaluateYadeaHotspotAutoTrigger(reason: String) {
+        guard dashboardModel.codec == .yadeaTCP else { return }
+        guard autoCastOnYadeaHotspot, !isStreamingToNinebot else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastYadeaManualStopUptime >= 90 else { return }
+        guard let wifiIP = LocalNetworkAddress.wifiIPv4(),
+              let gateway = LocalNetworkAddress.gatewayCandidate(from: wifiIP),
+              gateway != wifiIP else { return }
+
+        var candidates: [String] = []
+        let configured = targetIP.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !configured.isEmpty, configured != gateway { candidates.append(configured) }
+        candidates.append(gateway)
+
+        guard !yadeaProbeInFlight else { return }
+        yadeaProbeInFlight = true
+        DispatchQueue.global(qos: .utility).async {
+            let hit = candidates.first {
+                LocalNetworkAddress.probeTCP(host: $0, port: YadeaProtocol.controlPort, timeout: 0.6)
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.yadeaProbeInFlight = false
+                guard let hit else {
+                    self.yadeaHotspotStreak = 0
+                    return
+                }
+                guard !self.isStreamingToNinebot, self.autoCastOnYadeaHotspot else { return }
+                self.yadeaHotspotStreak += 1
+                guard self.yadeaHotspotStreak >= 2 else { return }
+                self.yadeaHotspotStreak = 0
+                if self.targetIP != hit {
+                    self.targetIP = hit
+                    self.appendLog("[\(reason)] 检测到雅迪仪表热点（本机 \(wifiIP) → \(hit)），已对齐目标 IP 并自动开始投屏", category: "NINEBOT")
+                } else {
+                    self.appendLog("[\(reason)] 检测到雅迪仪表热点（\(hit):\(YadeaProtocol.controlPort) 可连接），自动开始投屏", category: "NINEBOT")
+                }
+                self.startNinebotStreaming(isAutoInitiated: true)
+            }
+        }
+    }
+
     private func syncWiFiPollTimer() {
-        let shouldPoll = (!isInBackgroundState || !powerSavingEnabled) && hasEverConnectedBLE && autoConnectAndCastOnDashboardWiFi
+        let yadeaAutoCast = dashboardModel.codec == .yadeaTCP && autoCastOnYadeaHotspot
+        let shouldPoll = (!isInBackgroundState || !powerSavingEnabled)
+            && ((hasEverConnectedBLE && autoConnectAndCastOnDashboardWiFi) || yadeaAutoCast)
         if shouldPoll {
             guard wifiPollTimer == nil else { return }
             wifiPollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    guard (!self.isInBackgroundState || !self.powerSavingEnabled) && self.hasEverConnectedBLE && self.autoConnectAndCastOnDashboardWiFi else {
+                    let stillWanted = (!self.isInBackgroundState || !self.powerSavingEnabled)
+                        && ((self.hasEverConnectedBLE && self.autoConnectAndCastOnDashboardWiFi)
+                            || (self.dashboardModel.codec == .yadeaTCP && self.autoCastOnYadeaHotspot))
+                    guard stillWanted else {
                         self.syncWiFiPollTimer()
                         return
                     }
                     self.lastPeriodicWiFiCheckUptime = ProcessInfo.processInfo.systemUptime
-                    self.evaluateDashboardWiFiAutoTrigger(reason: "Wi-Fi 状态巡检")
+                    if self.dashboardModel.codec == .yadeaTCP {
+                        self.evaluateYadeaHotspotAutoTrigger(reason: "Wi-Fi 状态巡检")
+                    } else {
+                        self.evaluateDashboardWiFiAutoTrigger(reason: "Wi-Fi 状态巡检")
+                    }
                 }
             }
         } else {
@@ -3659,6 +3745,9 @@ final class DashboardController: ObservableObject {
     /// For ambiguous `192.168.1.x` subnets (which can overlap with home routers), waits for BLE vehicle
     /// authentication before launching UDP streaming to avoid false triggers at home.
     func evaluateDashboardWiFiAutoTrigger(reason: String) {
+        if dashboardModel.codec == .yadeaTCP {
+            evaluateYadeaHotspotAutoTrigger(reason: reason)
+        }
         let now = ProcessInfo.processInfo.systemUptime
         let detected = LocalNetworkAddress.detectDashboardWiFi(
             wifiIP: LocalNetworkAddress.wifiIPv4(),

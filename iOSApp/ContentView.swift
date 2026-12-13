@@ -2051,6 +2051,16 @@ private struct SettingsSheet: View {
                             tint: DS.green
                         )
                     }
+                    if controller.dashboardModel.codec == .yadeaTCP {
+                        Toggle(isOn: $controller.autoCastOnYadeaHotspot) {
+                            SettingsLabel(
+                                title: "连上雅迪热点自动投屏",
+                                subtitle: "手机连到仪表热点后自动探测 8888 端口开播；手动停止后 90 秒内不自动重投",
+                                icon: "play.circle.fill",
+                                tint: DS.green
+                            )
+                        }
+                    }
                     if controller.dashboardModel.brand != .zeeho && controller.hasEverConnectedBLE {
                         Toggle(isOn: $controller.autoConnectAndCastOnDashboardWiFi) {
                             SettingsLabel(
