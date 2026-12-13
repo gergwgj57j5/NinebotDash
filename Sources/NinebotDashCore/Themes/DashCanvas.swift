@@ -230,12 +230,12 @@ public struct DashScreenProfile: Equatable, Sendable {
         screenSize: .sixTwoInch
     )
 
-    /// Yadea (雅迪) 5-inch TFT (`800x384`, native full-canvas because the dashboard draws its own chrome).
+    /// Yadea (雅迪) 5-inch TFT (`800x480`, native full-canvas because the dashboard draws its own chrome).
     public static let yadeaFiveInch = DashScreenProfile(
         id: "yadea_5inch",
-        displayName: "雅迪 5 寸 (800×384)",
+        displayName: "雅迪 5 寸 (800×480)",
         width: 800.0,
-        height: 384.0,
+        height: 480.0,
         physicalInches: 5.0,
         topInset: 0.0,
         floatingAnchor: .none,
@@ -370,7 +370,7 @@ public struct DashScreenProfile: Equatable, Sendable {
         case "7inch", "7", "1024x600": return .sevenInch
         case "zeeho6.2inch", "zeeho_6.2inch", "zeeho62", "6.2inch", "6.2", "1024x480": return .zeehoSixTwoInch
         case "zeehoae3", "zeeho_ae3", "ae3", "1600x770": return .zeehoAE3FiveInch
-        case "yadea5inch", "yadea_5inch", "yadea", "800x384": return .yadeaFiveInch
+        case "yadea5inch", "yadea_5inch", "yadea", "800x480", "800x384": return .yadeaFiveInch
         case "clean", "clean_full", "fullscreen", "zeeho": return .cleanFullScreen
         case "phone", "phone_full", "phone_fullscreen": return .phoneFullScreen()
         case "topleft", "top_left", "top_left_dock": return .topLeftKeepout

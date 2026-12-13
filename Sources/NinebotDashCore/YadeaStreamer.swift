@@ -227,6 +227,8 @@ public final class YadeaStreamer: @unchecked Sendable {
         var rawChunksLogged = 0
         var receivedBytes = 0
         var loggedControlTypes: Set<UInt8> = []
+        var lastEncodeMs = 0.0
+        var lastEncodeLogAt = ProcessInfo.processInfo.systemUptime
 
         while isCurrent(gen) {
             let now = ProcessInfo.processInfo.systemUptime
@@ -293,8 +295,9 @@ public final class YadeaStreamer: @unchecked Sendable {
                         from: frame,
                         width: width,
                         height: height,
-                        quality: 0.62
+                        quality: 0.50
                     ) {
+                        let encodeStart = ProcessInfo.processInfo.systemUptime
                         let packets = try YadeaProtocol.imageChunks(
                             jpeg: jpeg,
                             sequence: sequence,
@@ -310,6 +313,7 @@ public final class YadeaStreamer: @unchecked Sendable {
                                 usleep(500)
                             }
                         }
+                        lastEncodeMs = (ProcessInfo.processInfo.systemUptime - encodeStart) * 1000
                         sequence &+= 1
                         windowFrames += 1
                         windowBytes += sentBytes
@@ -319,6 +323,11 @@ public final class YadeaStreamer: @unchecked Sendable {
                         }
                     }
                 }
+            }
+
+            if now - lastEncodeLogAt >= 5.0 {
+                lastEncodeLogAt = now
+                emitLog("雅迪编码耗时 \(Int(lastEncodeMs))ms · 当前 \(Int(fps)) FPS · 帧大小随画面变化")
             }
 
             if now - lastStatsAt >= 0.5 {

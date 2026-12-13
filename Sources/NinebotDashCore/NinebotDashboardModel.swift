@@ -27,7 +27,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
     case sevenInch = "7inch"
     case zeehoSixTwoInch = "zeeho6.2inch"
     case zeehoAE3FiveInch = "zeehoae3"
-    /// Yadea (雅迪) 5-inch TFT: 800×384 panel driven by the Yadea TCP 8888 control / UDP 8889 JPEG protocol
+    /// Yadea (雅迪) 5-inch TFT: 800×480 panel driven by the Yadea TCP 8888 control / UDP 8889 JPEG protocol
     /// (reversed from the vendor YadaFlow app), so it uses its own render canvas and transport.
     case yadeaFiveInch = "yadea5inch"
 
@@ -42,7 +42,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
     }
 
     /// Brand used when matching theme compatibility declarations.
-    /// The Yadea 5-inch panel keeps a wide `800×384` canvas close to the Ninebot 5-inch layout, so themes
+    /// The Yadea 5-inch panel keeps a wide `800×480` canvas close to the Ninebot 5-inch layout, so themes
     /// that declare Ninebot support are considered compatible with it as well.
     public var themeCompatibilityBrand: DashboardBrand {
         self == .yadeaFiveInch ? .ninebot : brand
@@ -174,7 +174,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .sevenInch: return 600
         case .zeehoSixTwoInch: return 480
         case .zeehoAE3FiveInch: return 770
-        case .yadeaFiveInch: return 384
+        case .yadeaFiveInch: return 480
         }
     }
 
@@ -243,7 +243,7 @@ public enum NinebotDashboardModel: String, CaseIterable, Codable, Identifiable, 
         case .zeehoAE3FiveInch:
             return "实验测试 · 极核 AE3 5 寸 (1600×770) · PXC/TCP 原生渲染，支持 60 FPS"
         case .yadeaFiveInch:
-            return "实验测试 · 雅迪 5 寸 (800×384) · TCP 8888 控制 + UDP 8889 JPEG 分片"
+            return "实验测试 · 雅迪 5 寸 (800×480) · TCP 8888 控制 + UDP 8889 JPEG 分片"
         }
     }
 

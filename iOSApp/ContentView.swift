@@ -2490,7 +2490,7 @@ private struct SettingsSheet: View {
             if controller.targetFps > 15 {
                 return "雅迪 5 寸每帧都是整张 JPEG 分片发送，超过 15 FPS 会明显占用 2.4G 带宽并增加车身延迟，建议 10 FPS。"
             }
-            return "雅迪 5 寸默认 10 FPS、800×384，帧率会优先采用仪表回包里的建议值。"
+            return "雅迪 5 寸默认 10 FPS、800×480，帧率会优先采用仪表回包里的建议值。"
         }
     }
 }
