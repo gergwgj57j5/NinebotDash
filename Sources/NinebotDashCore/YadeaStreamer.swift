@@ -224,13 +224,22 @@ public final class YadeaStreamer: @unchecked Sendable {
         var windowFrames = 0
         var windowBytes = 0
         var lastStatsAt = 0.0
+        var rawChunksLogged = 0
+        var receivedBytes = 0
 
         while isCurrent(gen) {
             let now = ProcessInfo.processInfo.systemUptime
 
             if let chunk = try control.readSome(max: 4096, timeout: 0.02) {
                 if chunk.isEmpty {
+                    emitLog("雅迪控制连接被仪表关闭（本次收到 \(receivedBytes) 字节上行数据）")
                     throw YadeaClosedError()
+                }
+                receivedBytes += chunk.count
+                if rawChunksLogged < 3 {
+                    rawChunksLogged += 1
+                    let hex = chunk.prefix(24).map { String(format: "%02X", $0) }.joined(separator: " ")
+                    emitLog("雅迪上行原始 \(chunk.count)B: \(hex)")
                 }
                 var sawReply = false
                 for message in reader.accept(chunk) {

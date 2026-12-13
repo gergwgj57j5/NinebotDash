@@ -37,7 +37,7 @@ public enum YadeaProtocol {
     // MARK: - Frame builders
 
     public static func frame(type: MessageType, payload: Data = Data()) -> Data {
-        var out = Data(capacity: payload.count + 14)
+        var out = Data(capacity: payload.count + 15)
         out.append(magic.0)
         out.append(magic.1)
         out.appendBigEndian32(UInt32(payload.count + 8))
@@ -51,6 +51,10 @@ public enum YadeaProtocol {
         out.append(UInt8(truncatingIfNeeded: checksum))
         out.append(tail.0)
         out.append(tail.1)
+        // The vendor app allocates `payload + 15` and ships the whole backing store, so every frame it puts
+        // on the wire is one byte longer than the fields above. The dashboard's parser sizes frames from the
+        // length field plus 7 (not 6), i.e. it waits for exactly this spare byte before dispatching.
+        out.append(0x00)
         return out
     }
 

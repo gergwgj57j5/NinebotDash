@@ -3828,12 +3828,15 @@ final class DashboardController: ObservableObject {
             bmsMeta = "未启用"
         }
         let isZeeho = dashboardModel.brand == .zeeho
-        let targetPortLabel = isZeeho
-            ? "TCP 10930 → 10922/10711/10710"
-            : (dashboardModel == .sevenInch ? "UDP 5013/5014 KCP" : "UDP 5012/5013")
+        let isYadea = dashboardModel.codec == .yadeaTCP
+        let targetPortLabel = isYadea
+            ? "TCP 8888 控制 + UDP 8889 图片"
+            : (isZeeho
+                ? "TCP 10930 → 10922/10711/10710"
+                : (dashboardModel == .sevenInch ? "UDP 5013/5014 KCP" : "UDP 5012/5013"))
         let portCheckLabel = stats.portConflictDetected
             ? (stats.portConflictMessage ?? "端口被占用")
-            : (isZeeho ? "正常独占 TCP 10922/10711/10710" : "正常独占 5012/5013")
+            : (isYadea ? "不占用 5012/5013（雅迪走 8888/8889）" : (isZeeho ? "正常独占 TCP 10922/10711/10710" : "正常独占 5012/5013"))
         return [
             ("应用版本", "NinebotDash \(appVersionLabel)"),
             ("设备与系统", "\(device.model) · \(device.systemName) \(device.systemVersion)"),
