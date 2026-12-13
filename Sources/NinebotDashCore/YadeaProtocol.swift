@@ -12,9 +12,9 @@ import Foundation
 ///   and keeps the link alive with key events the phone only has to log.
 /// - UDP `8889`: one JPEG frame per chunk burst, each datagram a self-contained `image` frame (`0x1A`).
 ///
-/// Every frame is `59 44 | u32 length | u8 type | u32 payloadLength | payload | u8 checksum | 4B 4A`
-/// where `length = payloadLength + 8` and `checksum` is the 8-bit sum of every byte from the length field
-/// up to (excluding) the checksum itself.
+/// Every frame is `59 44 3C | u32 length | u8 type | u32 payloadLength | payload | u8 checksum | 4B 4A`
+/// (15 + payloadLength bytes) where `length = payloadLength + 8` and `checksum` is the 8-bit sum of every
+/// byte from the third magic byte up to (excluding) the checksum itself.
 public enum YadeaProtocol {
     public static let controlPort: UInt16 = 8888
     public static let imagePort: UInt16 = 8889
@@ -31,7 +31,7 @@ public enum YadeaProtocol {
         case navReply = 0x20
     }
 
-    private static let magic: (UInt8, UInt8) = (0x59, 0x44)   // "YD"
+    private static let magic: (UInt8, UInt8, UInt8) = (0x59, 0x44, 0x3C)   // "YD<" 
     private static let tail: (UInt8, UInt8) = (0x4B, 0x4A)    // "KJ"
 
     // MARK: - Frame builders
@@ -40,6 +40,7 @@ public enum YadeaProtocol {
         var out = Data(capacity: payload.count + 15)
         out.append(magic.0)
         out.append(magic.1)
+        out.append(magic.2)
         out.appendBigEndian32(UInt32(payload.count + 8))
         out.append(type.rawValue)
         out.appendBigEndian32(UInt32(payload.count))
@@ -51,10 +52,6 @@ public enum YadeaProtocol {
         out.append(UInt8(truncatingIfNeeded: checksum))
         out.append(tail.0)
         out.append(tail.1)
-        // The vendor app allocates `payload + 15` and ships the whole backing store, so every frame it puts
-        // on the wire is one byte longer than the fields above. The dashboard's parser sizes frames from the
-        // length field plus 7 (not 6), i.e. it waits for exactly this spare byte before dispatching.
-        out.append(0x00)
         return out
     }
 
@@ -178,27 +175,26 @@ public struct YadeaControlReader {
                 continue
             }
             guard pending.count - offset >= 12 else { break }
-            let declared = Int(be32(offset + 2))
+            // Length field starts one byte after the 3-byte magic; the frame ends `length + 7` bytes in.
+            let declared = Int(be32(offset + 3))
             guard declared >= 6, declared <= 65_536 else {
                 offset += 1
                 continue
             }
-            // `declared` counts the bytes after the 6-byte `magic + length` prefix; some firmware revisions
-            // leave one spare byte in front of the trailer, so accept both shapes.
-            var end = offset + 6 + declared
-            if !hasTail(end) {
-                end += 1
+            var end = offset + declared + 7
+            if end - offset < 15 || !hasTail(end) {
+                end += 2
                 guard end <= pending.count else { break }
                 if !hasTail(end) {
                     offset += 1
                     continue
                 }
             }
-            let payloadLength = Int(be32(offset + 7))
-            if payloadLength >= 0, payloadLength <= end - offset - 13 {
-                let start = offset + 11
+            let payloadLength = Int(be32(offset + 8))
+            if payloadLength >= 0, payloadLength <= end - offset - 15 {
+                let start = offset + 12
                 let payload = Data(pending[start..<(start + payloadLength)])
-                messages.append(YadeaControlMessage(type: pending[offset + 6], payload: payload))
+                messages.append(YadeaControlMessage(type: pending[offset + 7], payload: payload))
             }
             offset = end
         }

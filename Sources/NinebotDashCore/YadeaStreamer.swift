@@ -226,6 +226,7 @@ public final class YadeaStreamer: @unchecked Sendable {
         var lastStatsAt = 0.0
         var rawChunksLogged = 0
         var receivedBytes = 0
+        var loggedControlTypes: Set<UInt8> = []
 
         while isCurrent(gen) {
             let now = ProcessInfo.processInfo.systemUptime
@@ -261,7 +262,9 @@ public final class YadeaStreamer: @unchecked Sendable {
                         outputStarted = true
                         nextHeartbeatAt = now
                     } else if message.type != YadeaProtocol.MessageType.navReply.rawValue {
-                        emitLog("仪表上行 \(message.token)")
+                        if loggedControlTypes.insert(message.type).inserted {
+                            emitLog("仪表上行 \(message.token)（类型 0x\(String(format: "%02X", message.type)) 不在已知列表，已忽略）")
+                        }
                     }
                 }
                 if sawReply { publishStats() }
